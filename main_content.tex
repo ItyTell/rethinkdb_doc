@@ -1,0 +1,1127 @@
+
+\chapter{30 секундний сетап}
+
+Для ОС X або лінукс використайте такі команди у терміналі:
+
+
+\begin{lstlisting}[style=terminalstyle]
+$ rethinkdb
+info: Creating directory 'rethinkdb_data'
+info: Listening for intracluster connections on port 29015
+info: Listening for client driver connections on port 28015
+info: Listening for administrative HTTP connections on port 8080
+info: Server readyfrom rethinkdb import RethinkDB
+r = RethinkDB()
+\end{lstlisting}
+
+
+Для Windows, виконайте ці команди з директорії де розташовані встановлені файли:
+
+\begin{lstlisting}[style=terminalstyle]
+
+C:\Users\User1\>cd RethinkDB
+C:\Users\Slava\RethinkDB\>rethinkdb.exe
+info: Creating directory 'rethinkdb_data'
+info: Listening for intracluster connections on port 29015
+info: Listening for client driver connections on port 28015
+info: Listening for administrative HTTP connections on port 8080
+info: Server ready
+
+\end{lstlisting}
+
+
+Після виконання данних команд можна зайти на  localhost:8080 і побачити адміністративий UI де можна контролювати кластер (наразі з одного сервера) і виконувати запити.
+
+
+Натисніть на вкладку Data Explorer у браузері. Ви можете працювати з даними за допомогою JavaScript безпосередньо у вікні браузера. За замовчуванням RethinkDB створює базу даних з назвою test. Створімо таблицю:
+
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+
+r.db('test').tableCreate('tv_shows')
+
+\end{lstlisting}
+
+Скористайтеся кнопкою «Run» або комбінацією клавіш Shift+Enter, щоб виконати запит. Тепер додамо до таблиці кілька JSON-документів:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.table('tv_shows').insert([{ name: 'Star Trek TNG', episodes: 178 },
+                            { name: 'Battlestar Galactica', episodes: 75 }])
+
+\end{lstlisting}
+
+Ми щойно додали два рядки в таблицю tv\_shows. Перевіримо кількість доданих рядків:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.table('tv_shows').count()
+\end{lstlisting}
+
+Насамкінець виконаємо трохи складніший запит. Знайдемо всі серіали, що мають понад 100 епізодів.
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.table('tv_shows').filter(r.row('episodes').gt(100))
+\end{lstlisting}
+
+
+У результаті ми, звісно ж, отримаємо найкращий науково-фантастичний серіал усіх часів.
+
+
+\chapter{Маніпуляції бд через Python}
+
+\section*{Відкриття з'єднання}
+Під час першого запуску RethinkDB сервер відкриває порт для клієнтських драйверів (за замовчуванням 28015). Відкриймо з'єднання:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.connect( "localhost", 28015).repl()
+\end{lstlisting}
+
+Команда \texttt{repl} — це зручний метод, який встановлює з'єднання за замовчуванням у вашій оболонці, тому вам не потрібно передавати його в команду \texttt{run} для виконання запитів.
+
+\textbf{Примітка:} команда \texttt{repl} корисна для експериментів в оболонці, але в реальних додатках ви повинні передавати з'єднання в команду \texttt{run} явно. Дивіться приклад проекту для отримання додаткової інформації.
+
+\section*{Створення нової таблиці}
+За замовчуванням RethinkDB створює базу даних \texttt{test}. Створімо таблицю \texttt{authors} у цій базі даних:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.db("test").table_create("authors").run()
+\end{lstlisting}
+
+Результат буде таким:
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "config_changes": [
+        <table configuration data>
+    ],
+    "tables_created": 1
+}
+\end{lstlisting}
+
+(Поле \texttt{config\_changes} містить метадані про новостворену таблицю; для отримання додаткової інформації прочитайте про команду \texttt{table\_create}).
+
+Варто звернути увагу на кілька моментів у цьому запиті:
+\begin{itemize}
+    \item По-перше, ми вибираємо базу даних \texttt{test} за допомогою команди \texttt{db}.
+    \item Потім ми додаємо команду \texttt{table\_create}, щоб створити власне таблицю.
+    \item Нарешті, ми викликаємо \texttt{run()}, щоб відправити запит на сервер.
+\end{itemize}
+
+Усі запити ReQL мають таку загальну структуру. Тепер, коли ми створили таблицю, давайте вставимо дані!
+
+\section*{Вставка даних}
+Вставимо три нові документи в таблицю \texttt{authors}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("authors").insert([
+    { "name": "William Adama", "tv_show": "Battlestar Galactica",
+      "posts": [
+        {"title": "Decommissioning speech", "content": "The Cylon War is long over..."},
+        {"title": "We are at war", "content": "Moments ago, this ship received..."},
+        {"title": "The new Earth", "content": "The discoveries of the past few days..."}
+      ]
+    },
+    { "name": "Laura Roslin", "tv_show": "Battlestar Galactica",
+      "posts": [
+        {"title": "The oath of office", "content": "I, Laura Roslin, ..."},
+        {"title": "They look like us", "content": "The Cylons have the ability..."}
+      ]
+    },
+    { "name": "Jean-Luc Picard", "tv_show": "Star Trek TNG",
+      "posts": [
+        {"title": "Civil rights", "content": "There are some words I've known since..."}
+      ]
+    }]).run()
+\end{lstlisting}
+
+Ми повинні отримати об'єкт, який виглядає так:
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "unchanged": 0,
+    "skipped": 0,
+    "replaced": 0,
+    "inserted": 3,
+    "generated_keys": [
+        "7644aaf2-9928-4231-aa68-4e65e31bf219",
+        "064058b6-cea9-4117-b92d-c911027a725a",
+        "543ad9c8-1744-4001-bb5e-450b2565d02c"
+    ],
+    "errors": 0,
+    "deleted": 0
+}
+\end{lstlisting}
+
+Сервер повинен повернути об'єкт з нульовими помилками та трьома вставленими документами. Ми не вказували первинні ключі (за замовчуванням кожна таблиця використовує атрибут \texttt{id} для первинних ключів), тому RethinkDB згенерував їх за нас. Згенеровані ключі повертаються через атрибут \texttt{generated\_keys}.
+
+Кілька зауважень щодо цього запиту:
+\begin{itemize}
+    \item Кожне з'єднання встановлює базу даних за замовчуванням для використання протягом свого існування (якщо ви не вказали її в \texttt{connect}, база даних за замовчуванням встановлюється як \texttt{test}). Таким чином, ми можемо опустити команду \texttt{db('test')} у нашому запиті.
+    \item Команда \texttt{insert} приймає один документ або масив документів, якщо ви хочете виконати пакетну вставку.
+\end{itemize}
+
+\section*{Отримання документів}
+Тепер, коли ми вставили дані, подивімось, як можна робити запити до бази даних!
+
+\subsection*{Всі документи в таблиці}
+Щоб отримати всі документи з таблиці \texttt{authors}, ми можемо просто виконати запит \texttt{r.table('authors')}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+cursor = r.table("authors").run()
+for document in cursor:
+    print(document)
+\end{lstlisting}
+
+Запит повертає три попередньо вставлені документи разом зі згенерованими значеннями \texttt{id}.
+Оскільки таблиця може містити велику кількість документів, база даних повертає об'єкт курсора. Коли ви ітеруєте курсор, сервер надсилає документи клієнту партіями по мірі їх запиту.
+
+\subsection*{Фільтрація документів за умовою}
+Спробуймо отримати документ, де атрибут \texttt{name} встановлено як "William Adama". Ми можемо використовувати умову для фільтрації документів, додавши команду \texttt{filter} в кінець запиту:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+cursor = r.table("authors").filter(r.row["name"] == "William Adama").run()
+for document in cursor:
+    print(document)
+\end{lstlisting}
+
+Цей запит повертає курсор з одним документом — записом для William Adama.
+Ось нові команди, які ми використовували для побудови умови вище:
+\begin{itemize}
+    \item \texttt{r.row} посилається на поточний відвідуваний документ.
+    \item \texttt{r.row['name']} посилається на значення поля \texttt{name} відвідуваного документа.
+    \item Оператор \texttt{==} перевантажений драйвером RethinkDB для виконання на сервері.
+\end{itemize}
+
+Використаймо \texttt{filter} знову, щоб отримати всіх авторів, які мають більше двох публікацій:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+cursor = r.table("authors").filter(r.row["posts"].count() > 2).run()
+for document in cursor:
+    print(document)
+\end{lstlisting}
+
+У цьому випадку ми використовуємо предикат, який повертає \texttt{True}, тільки якщо довжина масиву в полі \texttt{posts} більша за два.
+
+\subsection*{Отримання документів за первинним ключем}
+Ми також можемо ефективно отримувати документи за їхнім первинним ключем, використовуючи команду \texttt{get}. Скористаємося одним із \texttt{id}, згенерованих у попередньому прикладі:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.db('test').table('authors').get('7644aaf2-9928-4231-aa68-4e65e31bf219').run()
+\end{lstlisting}
+
+Оскільки первинні ключі унікальні, команда \texttt{get} повертає один документ.
+
+\section*{Стрічки змін (Realtime feeds)}
+RethinkDB інвертує традиційну архітектуру баз даних, пропонуючи нову модель доступу — замість опитування (polling) змін, розробник може сказати RethinkDB безперервно надсилати оновлені результати запитів до додатків у реальному часі.
+
+Щоб запустити стрічку, відкрийте новий термінал і нове з'єднання RethinkDB. Потім виконайте наступний запит:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+cursor = r.table("authors").changes().run()
+for document in cursor:
+    print(document)
+\end{lstlisting}
+
+Тепер переключіться назад на ваш перший термінал. Ми будемо оновлювати та видаляти деякі документи. Коли ми виконаємо ці команди, стрічка надсилатиме сповіщення вашій програмі.
+
+\section*{Оновлення документів}
+Оновимо всі документи в таблиці \texttt{authors} і додамо поле \texttt{type}, щоб зазначити, що кожен автор є вигаданим:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("authors").update({"type": "fictional"}).run()
+\end{lstlisting}
+
+Ми також можемо оновити підмножину документів, спочатку відфільтрувавши таблицю. Оновимо запис Вільяма Адами, щоб зазначити, що він має звання Адмірала:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("authors").
+    filter(r.row['name'] == "William Adama").
+    update({"rank": "Admiral"}).run()
+\end{lstlisting}
+
+Команда \texttt{update} дозволяє змінювати існуючі поля в документі, а також значення всередині масивів. Припустимо, археологи знайшли нову промову Жан-Люка Пікара, яку ми хочемо додати до його публікацій:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('authors').filter(r.row["name"] == "Jean-Luc Picard").
+    update({"posts": r.row["posts"].append({
+        "title": "Shakespeare",
+        "content": "What a piece of work is man..."})
+    }).run()
+\end{lstlisting}
+
+\section*{Видалення документів}
+Припустимо, ми хочемо почистити нашу базу даних і видалити кожен документ, що має менше трьох публікацій:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("authors").
+    filter( r.row["posts"].count() < 3 ).
+    delete().run()
+\end{lstlisting}
+
+\chapter{Вступ до ReQL}
+
+ReQL — це мова запитів RethinkDB. Вона пропонує дуже потужний і зручний спосіб маніпулювання JSON-документами. Цей документ є легким вступом до концепцій ReQL. Вам не обов'язково читати його, щоб продуктивно працювати з RethinkDB, але він допоможе зрозуміти деякі основи.
+
+ReQL відрізняється від інших мов запитів NoSQL. Вона побудована на трьох ключових принципах:
+
+\begin{enumerate}
+    \item \textbf{ReQL вбудовується у вашу мову програмування.} Запити будуються шляхом виклику функцій у мові програмування, яку ви вже знаєте. Вам не потрібно конкатенувати рядки або створювати спеціалізовані JSON-об'єкти для запиту до бази даних.
+    \item \textbf{Усі запити ReQL є ланцюжковими.} Ви починаєте з таблиці та поступово приєднуєте трансформери до кінця запиту за допомогою оператора \texttt{.}.
+    \item \textbf{Усі запити виконуються на сервері.} Хоча запити створюються на клієнті знайомою мовою програмування, вони виконуються повністю на сервері бази даних, як тільки ви викликаєте команду \texttt{run} і передаєте їй активне з'єднання з базою даних.
+\end{enumerate}
+
+Розгляньмо ці концепції детальніше.
+\textit{Примітка: наступні приклади використовують драйвер Python, але більшість із них також стосуються драйверів RethinkDB для інших мов.}
+
+\section{ReQL вбудовується у вашу мову програмування}
+Ви починаєте використовувати ReQL у своїй програмі так само як і будь-які інші бази даних:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+from rethinkdb import RethinkDB # import the RethinkDB package
+r = RethinkDB()                 # create a RethinkDB object
+conn = r.connect()              # connect to the server on localhost and default port
+\end{lstlisting}
+
+Але на цьому схожість закінчується. Замість того, щоб створювати рядки та передавати їх на сервер бази даних, ви отримуєте доступ до ReQL, використовуючи методи з пакету \texttt{rethinkdb}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table_create('users').run(conn)   # create a table `users`
+r.table('users').run(conn)          # get an iterable cursor to the `users` table
+\end{lstlisting}
+
+Кожен запит ReQL, від фільтрів до оновлень і об'єднань таблиць, виконується шляхом виклику відповідних методів. Цей дизайн має такі переваги:
+\begin{itemize}
+    \item Ви можете використовувати те саме середовище програмування та інструменти, до яких вже звикли.
+    \item Вивчення мови нічим не відрізняється від вивчення будь-якої іншої бібліотеки.
+    \item Практично відсутній ризик проблем з безпекою, що виникають через атаки типу string injection (впровадження рядків).
+\end{itemize}
+
+\section{Усі запити ReQL є ланцюжковими}
+У ReQL ви можете приєднувати команди в кінець інших команд, використовуючи оператор \texttt{.}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Get an iterable cursor to the `users` table (we've seen this above)
+r.table('users').run(conn)
+
+# Return only the `last_name` field of the documents
+r.table('users').pluck('last_name').run(conn)
+
+# Get all the distinct last names (remove duplicates)
+r.table('users').pluck('last_name').distinct().run(conn)
+
+# Count the number of distinct last names
+r.table('users').pluck('last_name').distinct().count().run(conn)
+\end{lstlisting}
+
+Майже всі операції ReQL є ланцюжковими. Ви можете думати про оператор \texttt{.} так само як про Unix pipe (канал). Ви вибираєте дані з таблиці та передаєте їх у команду, яка їх трансформує. Ви можете продовжувати ланцюжок трансформерів, доки ваш запит не буде завершено. У ReQL дані течуть зліва направо.
+
+Навіть якщо у вас є кластер вузлів RethinkDB, ви можете надсилати свої запити на будь-який вузол, і кластер створить та виконає розподілені програми, які отримають дані з відповідних вузлів, виконають необхідні обчислення та нададуть вам кінцеві результати без вашого втручання.
+
+\section{ReQL — ефективний}
+
+\subsection{Виконання на стороні сервера}
+Хоча запити створюються на клієнті, вони надсилаються на сервер лише після виклику команди \texttt{run}. Уся обробка відбувається на сервері — запити не виконуються на клієнті та не вимагають проміжних мережевих запитів між клієнтом і сервером. Наприклад, ви можете зберігати запити у змінних і надсилати їх на сервер пізніше:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Create the query to get distinct last names
+distinct_lastnames_query = r.table('users').pluck('last_name').distinct()
+
+# Send it to the server and execute
+distinct_lastnames_query.run(conn)
+\end{lstlisting}
+
+\subsection{Лінивість (Laziness)}
+Запити ReQL виконуються ліниво:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Get up to five user documents that have the `age` field defined
+r.table('users').has_fields('age').limit(5).run(conn)
+\end{lstlisting}
+
+Для цього запиту RethinkDB виконає достатньо роботи, щоб отримати п'ять документів, і зупиниться, коли запит буде задоволено. Це дозволяє запитам виконуватися швидко, не витрачаючи цикли процесора, пропускну здатність мережі та операції введення-виведення диска.
+
+\subsection{Паралелізм}
+Усі запити ReQL автоматично розпаралелюються на сервері RethinkDB наскільки це можливо. Виконання запиту розподіляється між ядрами процесора, серверами в кластері та навіть кількома дата-центрами.
+
+\subsection{Оптимізація запитів}
+Хоча RethinkDB наразі не має повнофункціонального оптимізатора запитів, ReQL розроблено з урахуванням цього. Наприклад, сервер має достатньо інформації, щоб змінити порядок ланцюжка для ефективності.
+
+\section{Запити ReQL є функціональними}
+Поки що ми бачили лише прості запити без умов. ReQL підтримує знайомий синтаксис для побудови більш складних запитів:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Get all users older than 30
+r.table('users').filter(lambda user: user['age'] > 30).run(conn)
+
+# If you'd like to avoid writing lambdas, RethinkDB supports an
+# alternative syntax:
+r.table('users').filter(r.row['age'] > 30).run(conn)
+\end{lstlisting}
+
+Цей запит виглядає так само як і будь-який інший код Python. Зауважте, що RethinkDB виконуватиме цей запит на сервері, і він не виконує нативний код Python. Клієнтські драйвери перевіряють код і перетворюють його на ефективний запит ReQL.
+
+Ця технологія має обмеження. Ви не можете використовувати операції нативної мови, які мають побічні ефекти (наприклад, \texttt{print}) або блоки керування (наприклад, \texttt{if} і \texttt{for}). Замість цього вам потрібно використовувати альтернативні команди ReQL:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# WRONG: Get all users older than 30 using the `if` statement
+r.table('users').filter(lambda user:
+    True if user['age'] > 30 else False).run(conn)
+
+# RIGHT: Get all users older than 30 using the `r.branch` command
+r.table('users').filter(lambda user:
+    r.branch(user['age'] > 30, True, False)).run(conn)
+\end{lstlisting}
+
+\section{Запити ReQL є композиційними}
+Ви можете комбінувати кілька запитів ReQL, щоб створювати складніші.
+
+\subsection{Компонування простих команд}
+Почнемо з простого прикладу. RethinkDB підтримує виконання JavaScript на стороні сервера за допомогою вбудованого двигуна V8:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Evaluate a JavaScript expression on the server and get the result
+r.js('1 + 1').run(conn)
+\end{lstlisting}
+
+Оскільки ReQL є композиційним, ви можете комбінувати команду \texttt{r.js} з будь-яким іншим запитом:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Get all users older than 30 using server-side JavaScript
+r.table('users').filter(r.js('(function (user) { return user.age > 30; })')).run(conn)
+\end{lstlisting}
+
+\subsection{Підзапити (Subqueries)}
+Припустимо, у нас є інша таблиця \texttt{authors}, і ми хочемо отримати список авторів, чиї прізвища також є в таблиці \texttt{users}. Ми можемо зробити це, об'єднавши два запити:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Find all authors whose last names are also in the `users` table
+r.table('authors').filter(lambda author:
+    r.table('users').pluck('last_name').contains(author.pluck('last_name'))).
+    run(conn)
+\end{lstlisting}
+
+Тут ми використовуємо один запит як внутрішній запит у фільтрі.
+
+\subsection{Вирази}
+Ви також можете використовувати вирази для виконання складних операцій. Наприклад, знайдемо всіх користувачів, чия зарплата та бонус не перевищують \$90,000, і збільшимо їхню зарплату на 10\%:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('users').filter(lambda user: user['salary'] + user['bonus'] < 90000)
+ .update(lambda user: {'salary': user['salary'] + user['salary'] * 0.1})
+\end{lstlisting}
+
+\section{І просто для розваги, ReQL вміє в математику!}
+Про всяк випадок, якщо вам потрібен ще один калькулятор, ReQL може робити й це!
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Add two plus two
+(r.expr(2) + r.expr(2)).run(conn)
+
+# You only need to specify `r.expr` once for the driver to work
+(r.expr(2) + 2).run(conn)
+
+# More algebra
+(r.expr(2) + 2 / 2).run(conn)
+
+# Logic
+(r.expr(2) > 3).run(conn)
+
+# Branches
+r.branch(r.expr(2) > 3,
+         1,  # if True, return 1
+         2   # otherwise, return 2
+  ).run(conn)
+
+# Compute the Fibonacci sequence
+r.table_create('fib').run(conn)
+r.table('fib').insert([{'id': 0, 'value': 0}, {'id': 1, 'value': 1}]).run(conn)
+r.expr([2, 3, 4, 5, 6, 7, 8, 9, 10, 11]).for_each(lambda x:
+  r.table('fib').insert({'id': x,
+                         'value': (r.table('fib').order_by('id').nth(x - 1)['value'] +
+                                   r.table('fib').order_by('id').nth(x - 2)['value'])
+                        })).run(conn)
+r.table('fib').order_by('id')['value'].run(conn)
+\end{lstlisting}
+
+
+\chapter{Використання вторинних індексів у RethinkDB}
+
+\section*{Вступ}
+Вторинні індекси — це структури даних, які підвищують швидкість багатьох запитів на читання за рахунок незначного збільшення обсягу пам'яті та зниження продуктивності запису.
+RethinkDB підтримує різні типи вторинних індексів:
+\begin{itemize}
+    \item \textbf{Прості індекси:} базуються на значенні одного поля.
+    \item \textbf{Складені індекси (Compound indexes):} базуються на кількох полях.
+    \item \textbf{Мульти-індекси (Multi indexes):} базуються на масивах значень.
+    \item \textbf{Індекси на основі довільних виразів.}
+\end{itemize}
+
+\section{Прості індекси}
+Використовуйте прості індекси для ефективного отримання та впорядкування документів за значенням одного поля.
+
+\subsection*{Створення}
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Create a secondary index on the last_name attribute
+r.table("users").index_create("last_name").run(conn)
+
+# Wait for the index to be ready to use
+r.table("users").index_wait("last_name").run(conn)
+\end{lstlisting}
+
+\subsection*{Виконання запитів}
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Get all users whose last name is "Smith"
+r.table("users").get_all("Smith", index="last_name").run(conn)
+
+# Get all users whose last names are "Smith" or "Lewis"
+r.table("users").get_all("Smith", "Lewis", index="last_name").run(conn)
+
+# Get all users whose last names are between "Smith" and "Wade"
+r.table("users").between("Smith", "Wade", index="last_name").run(conn)
+
+# Efficiently order users by last name using an index
+r.table("users").order_by(index="last_name").run(conn)
+
+# For each blog post, return the post and its author using the last_name index
+r.table("posts").eq_join("author_last_name", r.table("users"), index="last_name") \
+    .zip().run(conn)
+\end{lstlisting}
+
+\section{Складені індекси}
+Складені індекси використовують масиви для ефективного отримання документів за кількома полями.
+
+\subsection*{Створення}
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Create a compound secondary index based on the first_name and last_name attributes
+r.table("users").index_create(
+    "full_name", [r.row["last_name"], r.row["first_name"]]).run(conn)
+
+# Wait for the index to be ready to use
+r.table("users").index_wait("full_name").run(conn)
+\end{lstlisting}
+
+\subsection*{Виконання запитів}
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Get all users whose full name is John Smith.
+r.table("users").get_all(["Smith", "John"], index="full_name").run(conn)
+
+# Get all users whose full name is between "John Smith" and "Wade Welles"
+r.table("users").between(
+    ["Smith", "John"], ["Welles", "Wade"], index="full_name").run(conn)
+
+# Get all users whose last name is Smith.
+r.table("users").between(
+    ["Smith", r.minval], ["Smith", r.maxval], index="full_name").run(conn)
+
+# Efficiently order users by first name and last name using an index
+r.table("users").order_by(index="full_name").run(conn)
+
+# For each blog post, return the post and its author using the full_name index
+r.table("posts").eq_join(
+    "author_full_name", r.table("users"), index="full_name").run(conn)
+\end{lstlisting}
+
+Внутрішньо складені індекси та прості індекси є одним типом індексу в RethinkDB; складені індекси — це просто окремий випадок звичайного індексу, який повертає масив, а не одне значення.
+
+\section{Мульти-індекси}
+У простих і складених індексах документ індексується за допомогою щонайбільше одного ключа індексу. У мульти-індексі документ може бути проіндексований за допомогою кількох ключів в одному індексі. Наприклад, допис у блозі може мати кілька тегів, і кожен тег може посилатися на кілька дописів.
+
+\subsection*{Створення}
+Припустимо, що кожен пост має поле \texttt{tags}, яке містить масив тегів.
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Create the multi index based on the field tags
+r.table("posts").index_create("tags", multi=True)
+
+# Wait for the index to be ready to use
+r.table("posts").index_wait("tags").run(conn)
+\end{lstlisting}
+
+\subsection*{Виконання запитів}
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Get all posts with the tag "travel" (where the field tags contains "travel")
+r.table("posts").get_all("travel", index="tags").run(conn)
+
+# For each tag, return the tag and the posts that have such tag
+r.table("tags").eq_join("tag", r.table("posts"), index="tags").run(conn)
+\end{lstlisting}
+Зауважте, що запити з \texttt{get\_all} або \texttt{between} можуть повертати один і той самий документ кілька разів, якщо ви не використовуєте команду \texttt{distinct}.
+
+\section{Індекси на основі довільних виразів ReQL}
+Ви можете створити індекс на основі довільного виразу, передавши анонімну функцію в \texttt{index\_create}.
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# A different way to do a compound index
+r.table("users").index_create("full_name2", lambda user:
+    r.add(user["last_name"], "_", user["first_name"])).run(conn)
+\end{lstlisting}
+
+Функція, яку ви передаєте в \texttt{index\_create}, повинна бути детермінованою. На практиці це означає, що ви не можете використовувати функцію, яка містить підзапит або команду \texttt{r.js}.
+
+\subsection*{Використання мульти-індексів разом з довільними виразами}
+Ви можете створити мульти-індекс на основі довільного виразу подібним чином, передавши параметр \texttt{multi} як останній параметр в \texttt{index\_create}.
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Create a multi index on a ReQL expression
+r.table("users").index_create("activities", r.row["hobbies"] + r.row["sports"]),
+    multi=True).run(conn)
+\end{lstlisting}
+
+\subsection*{Прискорення get\_all/contains}
+Якщо ваша програма часто виконує \texttt{get\_all}, за яким слідує \texttt{contains}, цю операцію можна зробити ефективнішою, створивши складений мульти-індекс, використовуючи функцію відображення (mapping function).
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Create the index
+r.table("users").index_create("user_equipment",
+    lambda user: user['equipment'].map(
+        lambda equipment: [user['id'], equipment]),
+    multi=True).run(conn)
+
+# Query equivalent to:
+# r.table("users").get_all(1).filter(
+#     lambda user: user['equipment'].contains('tent')
+# ).run(conn)
+r.table("users").get_all([1, "tent"], index="user_equipment").distinct().run(conn)
+\end{lstlisting}
+
+\section{Адміністративні операції}
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# list indexes on table "users"
+r.table("users").index_list().run(conn)
+
+# drop index "last_name" on table "users"
+r.table("users").index_drop("last_name").run(conn)
+
+# return the status of all indexes
+r.table("users").index_status().run(conn)
+
+# return the status of the index "last_name"
+r.table("users").index_status("last_name").run(conn)
+
+# return only when the index "last_name" is ready
+r.table("users").index_wait("last_name").run(conn)
+\end{lstlisting}
+
+\section{Примітки}
+\begin{itemize}
+    \item Первинний індекс таблиці можна використовувати в будь-якій команді ReQL, яка використовує вторинний індекс.
+    \item Індекси (як вторинні, так і первинні) гарантовано оновлюються при успішних операціях запису.
+    \item Частина ключа вторинного індексу, яка використовується для швидкого пошуку, залежить від довжини первинного ключа (який має бути 127 байт або менше). Довжина цієї частини становить $238 - PK$, де $PK$ — довжина первинного ключа.
+    \item Вторинні індекси не зберігають значення \texttt{None} або об'єкти.
+    \item RethinkDB наразі не має оптимізатора. Ви повинні явно використовувати команду \texttt{get\_all}, щоб скористатися перевагами вторинних індексів.
+    \item Ви не можете створювати ланцюжки з декількох команд \texttt{get\_all}.
+\end{itemize}
+
+
+\chapter{Об'єднання таблиць у RethinkDB}
+
+Як і багато традиційних систем баз даних, RethinkDB підтримує команди \texttt{JOIN} для об'єднання даних з кількох таблиць. У RethinkDB об'єднання розподіляються автоматично — команда join автоматично надсилається на відповідні вузли кластера, відповідні дані об'єднуються, а кінцевий результат надається користувачеві.
+
+Розгляньмо, як ми можемо використовувати об'єднання в RethinkDB для запиту даних на основі зв'язків «один-до-багатьох» та «багато-до-багатьох».
+
+\section{Зв'язки «один-до-багатьох»}
+
+\subsection{Використання первинних ключів}
+Припустимо, ми створили дві таблиці: \texttt{employees} (співробітники) та \texttt{companies} (компанії). Ми будемо використовувати ці таблиці для моделювання поняття людей, які працюють в організаціях (кожна організація має кілька людей, що працюють у ній, але будь-яка конкретна особа працює в одній організації).
+
+Ось приклад документа в таблиці \texttt{employees}:
+\begin{lstlisting}[style=terminalstyle]
+{
+    "id": "543ad9c8-1744-4001-bb5e-450b2565d02c",
+    "name": "Jean-Luc Picard",
+    "company_id": "064058b6-cea9-4117-b92d-c911027a725a",
+    "rank": "captain"
+}
+\end{lstlisting}
+
+А ось приклад документа в таблиці \texttt{companies}:
+\begin{lstlisting}[style=terminalstyle]
+{
+    "id": "064058b6-cea9-4117-b92d-c911027a725a",
+    "company": "Starfleet",
+    "type": "paramilitary"
+}
+\end{lstlisting}
+
+Ми можемо об'єднати дві таблиці таким чином:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("employees").eq_join("company_id", r.table("companies")).run()
+\end{lstlisting}
+
+Цей запит об'єднує \texttt{company\_id} з таблиці співробітників із первинним ключем таблиці компаній. Він повертає послідовність документів, де кожен документ містить два поля — інформацію про співробітника та інформацію про компанію:
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "left": {
+        "id": "543ad9c8-1744-4001-bb5e-450b2565d02c",
+        "name": "Jean-Luc Picard",
+        "company_id": "064058b6-cea9-4117-b92d-c911027a725a",
+        "rank": "captain"
+    },
+    "right": {
+        "id": "064058b6-cea9-4117-b92d-c911027a725a",
+        "company": "Starfleet",
+        "type": "paramilitary"
+    }
+}
+\end{lstlisting}
+
+\begin{itemize}
+    \item Поле \texttt{left} містить інформацію з лівої таблиці в запиті (в даному випадку — співробітник).
+    \item Поле \texttt{right} містить інформацію з правої таблиці в запиті (в даному випадку — компанія).
+\end{itemize}
+
+Ми можемо приєднати команду \texttt{zip} в кінці запиту, щоб об'єднати (злити) два поля в один документ. Наприклад, наступний запит:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("employees").eq_join("company_id", r.table("companies")).zip().run()
+\end{lstlisting}
+
+Повертає такий результат:
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "id": "064058b6-cea9-4117-b92d-c911027a725a",
+    "name": "Jean-Luc Picard",
+    "company_id": "064058b6-cea9-4117-b92d-c911027a725a",
+    "rank": "captain",
+    "company": "Starfleet",
+    "type": "paramilitary"
+}
+\end{lstlisting}
+
+\subsection{Використання підзапитів}
+Поширеним завданням доступу до даних є отримання одного документа з пов'язаними «дочірніми» документами. У нашому прикладі ми можемо захотіти отримати інформацію про компанію та всіх її співробітників. Ми можемо зробити це однією командою ReQL, використовуючи \texttt{merge} та підзапит у лямбда-функції.
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+id = "064058b6-cea9-4117-b92d-c911027a725a"
+r.table("companies").get(id).merge(lambda company:
+    { 'employees': r.table('employees').get_all(company['id'],
+                           index='company_id').coerce_to('array') }).run()
+\end{lstlisting}
+
+Це поверне результат, схожий на:
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "id": "064058b6-cea9-4117-b92d-c911027a725a",
+    "company": "Starfleet",
+    "type": "paramilitary",
+    "employees": [
+        {
+            "id": "543ad9c8-1744-4001-bb5e-450b2565d02c",
+            "name": "Jean-Luc Picard",
+            "company_id": "064058b6-cea9-4117-b92d-c911027a725a",
+            "rank": "captain"
+        },
+        ...
+    ]
+}
+\end{lstlisting}
+
+Там, де \texttt{eq\_join} створює таблично-подібний результат, використання підзапиту створює вкладений документ, де об'єкти співробітників повертаються у списку в полі \texttt{employees}.
+
+\subsection{Використання вторинних індексів}
+Припустимо, що наша модель даних для співробітників зберігає назву компанії замість її ідентифікатора:
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "id": "543ad9c8-1744-4001-bb5e-450b2565d02c",
+    "name": "Jean-Luc Picard",
+    "company_name": "Starfleet",
+    "rank": "captain"
+}
+\end{lstlisting}
+
+Ми можемо створити вторинний індекс на полі \texttt{company} таблиці \texttt{companies} і виконати наш запит, скориставшись перевагами вторинного індексу:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("companies").index_create("company").run()
+\end{lstlisting}
+
+Запит виглядатиме так:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("employees").eq_join("company_name",
+                             r.table("companies"), index="company").run()
+\end{lstlisting}
+
+\textit{Примітка:} ви також можете об'єднувати таблиці за довільними полями без створення індексу, використовуючи команду \texttt{inner\_join}. Однак довільні внутрішні об'єднання менш ефективні, ніж екві-об'єднання (equijoins).
+
+\section{Зв'язки «багато-до-багатьох»}
+Ви також можете використовувати RethinkDB для запитів зв'язків «багато-до-багатьох». Припустимо, у нас є платформа для спільних блогів, де автори співпрацюють для створення дописів (кілька авторів можуть працювати над будь-яким дописом і публікувати кілька дописів).
+
+Для моделювання цих даних ми створимо три таблиці — \texttt{authors}, \texttt{posts} та \texttt{authors\_posts}, подібно до того, як ми робили б це в реляційній системі.
+
+У зв'язку «багато-до-багатьох» ми можемо використовувати кілька команд \texttt{eq\_join}, щоб об'єднати дані з усіх трьох таблиць:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("authors_posts").eq_join("author_id", r.table("authors")).zip().
+  eq_join("post_id", r.table("posts")).zip().run()
+\end{lstlisting}
+
+Результатом цього запиту є потік документів, який включає кожен допис, написаний кожним автором у нашій базі даних.
+
+\section{Вирішення конфліктів назв полів}
+Якщо ви використовуєте команду \texttt{zip} після об'єднання, документ із правої таблиці буде злито з лівим.
+Розгляньмо такий запит:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("employees").eq_join("company_id", r.table("companies"))
+\end{lstlisting}
+
+Конфліктуючим полем є \texttt{id}. Якщо ви прямо скористаєтеся командою \texttt{zip}, поле \texttt{id} результату буде взято з компанії. Існує три способи вирішення потенційних конфліктів полів.
+
+\subsection{Видалення конфліктуючих полів}
+Припустимо, ви хочете залишити поле \texttt{id} співробітника, але не компанії. Ви можете зробити це, видаливши поле \texttt{right.id} перед викликом команди \texttt{zip}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("employees").eq_join("company_id", r.table("companies"))
+    .without({"right": {"id": True}}) # Remove the field right.id
+    .zip()
+    .run()
+\end{lstlisting}
+
+\subsection{Перейменування полів}
+Якщо вам потрібно зберегти обидва поля, ви можете перейменувати їх за допомогою \texttt{map} і \texttt{without} перед використанням команди \texttt{zip}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("employees").eq_join("company_id", r.table("companies"))
+    # Copy the field right.id into right.c_id
+    .map( r.row.merge({
+        "right": {
+            "c_id": r.row["right"]["id"]
+        }
+    }))
+    # Remove the field right.id
+    .without({"right": {"id": True}})
+    .zip()
+    .run()
+\end{lstlisting}
+
+\subsection{Ручне об'єднання лівих і правих полів}
+Ви можете вручну об'єднати ліві та праві поля без використання команди \texttt{zip}. Припустимо, ви хочете зберегти ім'я співробітника та назву його компанії:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table("employees").eq_join("company_id", r.table("companies"))
+    .map({
+        "name": r.row["left"]["name"],
+        "company": r.row["right"]["company"]
+    }).run()
+\end{lstlisting}
+
+
+
+
+\chapter{Map-reduce у RethinkDB}
+
+
+
+\textbf{Map-reduce} — це спосіб підсумовування та виконання функцій агрегації на великих наборах даних, що потенційно зберігаються на багатьох серверах, у ефективний спосіб. Він працює шляхом обробки даних на кожному сервері паралельно, а потім об'єднання цих результатів в один набір. Спочатку цей підхід був розроблений Google, а згодом реалізований у таких системах баз даних, як Apache Hadoop та MongoDB.
+
+У RethinkDB запити map-reduce працюють з послідовностями та складаються з двох або трьох частин:
+
+\begin{enumerate}
+    \item \textbf{Операція групування (group)} — необов'язкова операція, яка розбиває елементи послідовності на кілька груп.
+    \item \textbf{Операція відображення (map)} — фільтрує та/або перетворює елементи в послідовності (або кожній групі) у нову послідовність (або згруповані послідовності).
+    \item \textbf{Операція згортки (reduce)} — агрегує значення, отримані після \texttt{map}, в одне значення (або одне значення для кожної групи).
+\end{enumerate}
+
+Деякі інші реалізації map-reduce, наприклад у Hadoop, використовують крок відображення також і для групування; реалізація RethinkDB явно розділяє їх. Це іноді називають "group-map-reduce" або \textbf{GMR}. RethinkDB ефективно розподіляє запити GMR по таблицях і шардах.
+
+Ви пишете запити GMR за допомогою команд \texttt{group}, \texttt{map} і \texttt{reduce}, хоча, як ми побачимо в наших прикладах, багато команд ReQL компілюються в запити GMR "під капотом" — багато поширених випадків map-reduce можна виконати одним або двома рядками ReQL.
+
+\section{Простий приклад}
+Припустимо, ви ведете блог і хочете отримати кількість дописів. Запит map-reduce для виконання цієї операції складатиметься з таких кроків:
+\begin{itemize}
+    \item Крок \texttt{map}, який перетворює кожен допис на число 1 (оскільки ми рахуємо кожен допис один раз).
+    \item Крок \texttt{reduce}, який підсумовує кількість дописів.
+\end{itemize}
+Для цього прикладу нам не знадобиться крок групування.
+
+Для нашого блогу ми маємо таблицю \texttt{posts}, яка містить дописи блогу. Ось приклад документа з таблиці (ми використовуватимемо Python для цього прикладу, але інші драйвери ReQL дуже схожі):
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "id": "7644aaf2-9928-4231-aa68-4e65e31bf219"
+    "title": "The line must be drawn here"
+    "content": "This far, no further! ..."
+    "category": "Fiction"
+}
+\end{lstlisting}
+
+Спочатку ми відобразимо кожен допис як число 1:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('posts').map(lambda post: 1)
+\end{lstlisting}
+
+І підсумуємо дописи за допомогою \texttt{reduce}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('posts').map(lambda post: 1).reduce(lambda a, b: a + b).run(conn)
+\end{lstlisting}
+
+У багатьох випадках, де може використовуватися запит GMR, ReQL надає ще простіші функції агрегації. Цей приклад насправді легше записати за допомогою \texttt{count}:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('posts').count().run(conn)
+\end{lstlisting}
+
+RethinkDB має скорочення для п'яти поширених операцій агрегації: \texttt{count}, \texttt{sum}, \texttt{avg}, \texttt{min} та \texttt{max}. На практиці ви часто зможете використовувати їх разом із \texttt{group} замість написання власних функцій \texttt{map} і \texttt{reduce}.
+
+\section{Приклад з групуванням}
+Припустимо, що в блозі з попереднього прикладу ви хочете отримати кількість дописів за категоріями. Запит map-reduce для виконання цієї операції складатиметься з таких кроків:
+\begin{enumerate}
+    \item Крок \texttt{group}, який групує дописи на основі їхньої категорії.
+    \item Крок \texttt{map}, як і раніше.
+    \item Крок \texttt{reduce}, який підсумовує кількість дописів для кожної групи.
+\end{enumerate}
+
+Спочатку згрупуємо дописи:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('posts').group(lambda post: post['category'])
+\end{lstlisting}
+
+Потім, як і раніше, ми відображаємо кожен допис як число 1. Команди після команди \texttt{group} будуть застосовуватися до кожного згрупованого набору.
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('posts').group(lambda post: post['category']).map(
+    lambda post: 1)
+\end{lstlisting}
+
+І знову ми підсумовуємо дописи за допомогою \texttt{reduce}, що цього разу дає підсумки для кожної групи:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('posts').group(lambda post: post['category']).map(
+    lambda post: 1).reduce(lambda a, b: a + b).run(conn)
+\end{lstlisting}
+
+І, звичайно, ми можемо використати \texttt{count}, щоб скоротити це. Ми можемо скоротити це ще більше: ReQL дозволяє надати \texttt{group} назву поля замість лямбда-функції. Тож спрощена функція виглядає так:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('posts').group('category').count().run(conn)
+\end{lstlisting}
+
+\section{Складніший приклад}
+Цей приклад базується на прикладі з MongoDB. Уявіть таблицю замовлень (\texttt{orders}), де кожен документ у таблиці структурований так:
+
+\begin{lstlisting}[style=terminalstyle]
+{
+    "customer_id":  "cs11072",
+    "date": r.time(2014, 27, 2, 12, 13, 09, '-07:00'),
+    "id": 103,
+    "items": [
+        {
+            "price": 91,
+            "quantity": 1,
+            "item_id":  "sku10491"
+        } ,
+        {
+            "price": 9,
+            "quantity": 3,
+            "item_id":  "sku14667"
+        } ,
+        ...
+    ],
+    "total": 229
+}
+\end{lstlisting}
+
+Спочатку повернемо загальну ціну для кожного клієнта. Оскільки це попередньо обчислено для кожного замовлення в полі \texttt{total}, це легко зробити за допомогою однієї з функцій агрегації RethinkDB.
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('orders').group('customer_id').sum('total').run(conn)
+\end{lstlisting}
+
+Тепер щось складніше: розрахунок загальної та середньої кількості проданих товарів за кожним товаром (\texttt{item}). Для цього ми використаємо функцію \texttt{concat\_map}, яка поєднує відображення та конкатенацію. У цьому випадку ми хочемо створити послідовність усіх товарів, проданих у всіх замовленнях, з їхніми ідентифікаторами (\texttt{item\_id}) та кількістю. Ми також додамо поле "count", встановлене на 1; ми використаємо це так само, як ми використовували відображення кожного допису в прикладі блогу.
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('orders').concat_map(lambda order:
+    order['items'].map(lambda item:
+        {'item_id': item['item_id'], 'quantity': item['quantity'], 'count': 1}
+    ))
+\end{lstlisting}
+
+Внутрішня функція \texttt{map} використовується просто для ітерації по товарах у кожному замовленні. На цьому етапі наш запит поверне список об'єктів, кожен з яких має три поля: \texttt{item\_id}, \texttt{quantity} та \texttt{count}.
+
+Тепер ми згрупуємо за полем \texttt{item\_id} і використаємо спеціальну функцію \texttt{reduce}, щоб підсумувати кількості (\texttt{quantity}) та лічильники (\texttt{count}).
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('orders').concat_map(lambda order:
+    order['items'].map(lambda item:
+        {'item_id': item['item_id'], 'quantity': item['quantity'], 'count': 1}
+    )).group('item_id').reduce(lambda left, right: {
+        'item_id': left['item_id'],
+        'quantity': left['quantity'] + right['quantity'],
+        'count': left['count'] + right['count']
+    })
+\end{lstlisting}
+
+Нарешті, ми використаємо \texttt{ungroup}, щоб перетворити ці згруповані дані на масив об'єктів із ключами групи та редукції. Поле \texttt{group} буде ідентифікатором товару для кожної групи; поле \texttt{reduction} міститиме всі елементи з функції \texttt{concat\_map}, що належать до кожної групи. Потім ми використаємо \texttt{map} ще раз, щоб пройтися по цьому масиву, обчислюючи середнє значення на цьому проході.
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+r.table('orders').concat_map(lambda order:
+    order['items'].map(lambda item:
+        {'item_id': item['item_id'], 'quantity': item['quantity'], 'count': 1}
+    )).group('item_id').reduce(lambda left, right: {
+        'item_id': left['item_id'],
+        'quantity': left['quantity'] + right['quantity'],
+        'count': left['count'] + right['count']
+    }).ungroup().map(lambda group: {
+        'item_id': group['group'],
+        'quantity': group['reduction']['quantity'],
+        'avg': group['reduction']['quantity'] / group['reduction']['count']
+    }).run(conn)
+\end{lstlisting}
+
+Результат буде в такому форматі:
+
+\begin{lstlisting}[style=terminalstyle]
+[
+    {
+        "avg": 3.3333333333333,
+        "quantity": 20,
+        "item_id": "sku10023"
+    },
+    ...
+]
+\end{lstlisting}
+
+\section{Як виконуються запити GMR}
+Запити GMR у RethinkDB розподіляються та розпаралелюються між шардами та ядрами процесора, коли це можливо. Хоча це дозволяє їм виконуватися ефективно, важливо пам'ятати, що функція \texttt{reduce} не викликається на елементах вхідного потоку зліва направо. Вона викликається або на елементах потоку в будь-якому порядку, або на результатах попередніх викликів функції.
+
+Ось приклад \textbf{неправильного} способу написання попереднього згрупованого запиту map-reduce, де просто збільшується перше значення, передане у функцію редукції:
+
+\begin{lstlisting}[language=Python, style=terminalstyle]
+# Incorrect!
+r.table('posts').group(lambda post: post['category']).map(
+    lambda post: 1).reduce(lambda a, b: a + 1).run(conn)
+\end{lstlisting}
+
+Припустимо, у нас є десять документів в одній категорії в шардованій таблиці. Чотири документи знаходяться на шарді 1; шість — на шарді 2. Коли виконується неправильний запит, його шлях такий:
+
+\begin{enumerate}
+    \item Обчислюється кількість документів на шарді 1. Запит повертає значення 4 для шарду.
+    \item Обчислюється кількість документів на шарді 2. Запит повертає значення 6 для шарду.
+    \item Виконується фінальний крок редукції для об'єднання значень двох шардів. Замість обчислення $4 + 6$, запит виконує $4 + 1$.
+\end{enumerate}
+
+
+
+\chapter{Доступ до зовнішніх API}
+
+RethinkDB надає команду \texttt{r.http} для доступу до зовнішніх API безпосередньо з бази даних. Оскільки багато API приймають і повертають JSON, RethinkDB є зручною платформою для маніпулювання та аналізу даних API, як інтерактивно, так і в запущених додатках.
+\textbf{Переконайтеся, що ви ніколи не використовуєте цю команду для URL-адрес, наданих користувачем.}
+
+\section{Базове використання}
+Спробуймо щось дуже просте — доступ до вебсайту. Введіть наступну команду в Data Explorer і натисніть «Run» (або запустіть її з драйвера RethinkDB):
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.http('www.google.com')
+\end{lstlisting}
+
+Команда \texttt{r.http} надішле запит на \texttt{www.google.com} безпосередньо з бази даних і поверне рядок із вихідним кодом домашньої сторінки Google.
+
+\section{Доступ до JSON API}
+Тепер звернемося до реального JSON API. У цьому прикладі ми будемо використовувати GitHub — платформу для спільної розробки, яка розміщує тисячі проектів з відкритим кодом. Користувачі на GitHub можуть виявляти інтерес, ставлячи зірочки проектам і підписуючись на інших користувачів. GitHub називає користувачів, які поставили зірочку іншим проектам, «stargazers» (спостерігачі зірок).
+
+Знайдімо найвпливовіших користувачів GitHub, які виявили інтерес до RethinkDB. Спочатку отримаємо список «stargazers» RethinkDB:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.http('https://api.github.com/repos/rethinkdb/rethinkdb/stargazers')
+\end{lstlisting}
+
+Цей запит здійснює виклик до GitHub і повертає масив JSON-документів. RethinkDB нативно працює з JSON, і що дійсно зручно в \texttt{r.http}, так це те, що її вихідні дані нічим не відрізняються від будь-якого іншого запиту. 
+Ви можете використовувати команди ReQL для виконання операцій над вихідними даними \texttt{r.http}, так само як і над стандартною таблицею RethinkDB!
+
+Наприклад, порахуємо кількість результатів, повернутих API:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.http('https://api.github.com/repos/rethinkdb/rethinkdb/stargazers').count()
+\end{lstlisting}
+
+Або виберемо імена користувачів та ID і відсортуємо масив у порядку зростання за ID користувача:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.http('https://api.github.com/repos/rethinkdb/rethinkdb/stargazers')
+ .pluck('login', 'id').orderBy('id')
+\end{lstlisting}
+
+Ви можете створювати ланцюжки з будь-якої кількості команд ReQL, необхідних для виконання завдань з маніпулювання даними. Оскільки ReQL спеціально розроблений для запитів та модифікації JSON, це також чудова мова для роботи з веб-сервісами!
+
+\section{Збереження та збагачення даних API}
+Оскільки ви, ймовірно, будете проводити більше маніпуляцій з даними, ви можете захотіти зберегти результати виклику API в базі даних. Створімо таблицю \texttt{stargazers} і вставимо в неї «stargazers» RethinkDB:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.tableCreate('stargazers');
+r.table('stargazers').insert(
+  r.http('https://api.github.com/repos/rethinkdb/rethinkdb/stargazers'));
+\end{lstlisting}
+
+Тепер ми хочемо відсортувати «stargazers» RethinkDB за впливовістю. Коли ви запитуєте «stargazers» з GitHub, API GitHub не включає кількість підписників (followers) для кожного користувача, але він включає поле \texttt{url}, специфічне для кожного користувача. Якщо ви перейдете за цим URL, API GitHub поверне додаткову інформацію про користувача, включаючи кількість його підписників.
+
+Оновимо наші дані про «stargazers» цією додатковою інформацією:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.table('stargazers').update(r.http(r.row('url')), {nonAtomic: true})
+\end{lstlisting}
+
+Команда \texttt{update} пройдеться по кожному рядку і надішле запит API на URL GitHub для даного користувача, отримає відповідні дані та оновить інформацію про користувача цими даними!
+Тепер ми можемо відсортувати «stargazers» за кількістю їхніх підписників!
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.table('stargazers').orderBy(r.desc('followers'))
+\end{lstlisting}
+
+\section{Пагінація}
+Наведені вище виклики повертають лише кілька десятків «stargazers», тоді як у RethinkDB їх тисячі. Більшість API розбивають великі набори результатів на сторінки, і GitHub не є винятком. Команда \texttt{r.http} має вбудовану підтримку пагінації за допомогою аргументів \texttt{page} та \texttt{pageLimit}. Отримаємо десять сторінок «stargazers» з GitHub замість однієї:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.http('https://api.github.com/repos/rethinkdb/rethinkdb/stargazers',
+       { page: 'link-next', pageLimit: 10 })
+\end{lstlisting}
+
+Аргумент \texttt{page} приймає тип механізму пагінації, що використовується API. У цьому випадку GitHub використовує стандартний механізм заголовків посилань \texttt{link-next}, але ви також можете вказати власні схеми пагінації для нестандартних API. Аргумент \texttt{pageLimit} вказує кількість сторінок, які ви хочете отримати.
+
+Коли ви вмикаєте пагінацію в \texttt{r.http}, замість повернення масиву документів, RethinkDB повертає потік (stream), до якого ви можете отримати доступ у драйвері через звичайний API курсора. Це важливо, оскільки пагінація відбувається ліниво — RethinkDB запитуватиме нові сторінки, коли ви ітеруєте курсор, щоб мінімізувати кількість викликів API.
+
+\section{Аутентифікація}
+Більшість API підтримують певну форму аутентифікації та обмеження частоти запитів. Команда \texttt{r.http} підтримує поширені форми аутентифікації. Наприклад, ось як ви можете використовувати токени GitHub з базовою аутентифікацією:
+
+\begin{lstlisting}[language=JavaScript, style=terminalstyle]
+r.http('https://api.github.com/users/coffeemug', {
+       auth: {
+           user: GITHUB_TOKEN,
+           pass: 'x-oauth-basic'
+       }})
+\end{lstlisting}
+
+
+\chapter{Висновок та подальші кроки}
+
+Вітаємо! Ви пройшли шлях від встановлення сервера RethinkDB до виконання складних аналітичних запитів та взаємодії із зовнішніми API.
+
+\section*{Підсумок}
+У цьому посібнику ми розглянули ключові аспекти роботи з RethinkDB:
+
+\begin{itemize}
+    \item \textbf{Основи ReQL:} Ми дізналися, що ReQL вбудовується у вашу мову програмування, підтримує ланцюжкові запити та виконується на стороні сервера.
+    \item \textbf{Робота з даними:} Ви навчилися виконувати базові операції CRUD (створення, читання, оновлення, видалення) з JSON-документами.
+    \item \textbf{Індексація:} Ми розглянули, як використовувати прості, складені та мульти-індекси, а також індекси на основі довільних виразів для оптимізації швидкодії.
+    \item \textbf{Об'єднання даних:} Ви ознайомилися з тим, як моделювати реляційні зв'язки («один-до-багатьох» та «багато-до-багатьох») за допомогою команд \texttt{eq\_join} та підзапитів.
+    \item \textbf{Map-Reduce:} Ми розібрали, як виконувати потужні агрегації даних, використовуючи парадигму GMR (Group-Map-Reduce).
+    \item \textbf{Інтеграція:} Ви побачили, як за допомогою команди \texttt{r.http} можна отримувати та обробляти дані із зовнішніх веб-сервісів безпосередньо в базі даних.
+\end{itemize}
+
+\section*{Що робити далі?}
+Тепер, коли ви розумієте основи, ось кілька напрямків для подальшого вивчення:
+
+\begin{enumerate}
+    \item \textbf{API Reference:} Ознайомтеся з повним довідником команд ReQL, щоб дізнатися про всі можливості мови запитів.
+    \item \textbf{ReQL Cookbook:} Перегляньте "книгу рецептів" з прикладами коду для вирішення типових завдань розробки.
+    \item \textbf{Realtime Feeds (Changefeeds):} Поглибте свої знання про стрічки змін (\texttt{changes()}), які є однією з найпотужніших функцій RethinkDB для створення реактивних додатків.
+    \item \textbf{Адміністрування:} Дізнайтеся більше про налаштування шардингу, реплікації та безпеки для розгортання кластера у продакшн-середовищі.
+\end{enumerate}
+
+RethinkDB створена для того, щоб зробити роботу з даними інтуїтивно зрозумілою та ефективною. Тепер у вас є необхідний фундамент для побудови сучасних додатків.
